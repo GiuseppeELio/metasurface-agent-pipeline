@@ -89,6 +89,14 @@ MS_SAVED_SITE='$MS_SITE'
 EOF
 }
 
+ms_root_ok() {   # the site's WORK root must exist: never create a project area (e.g. $WORK of an expired project)
+  local root
+  case "$MS_SITE" in cineca) root=$(dirname "$METASURF_WORK") ;; hpc) root=$METASURF_WORK ;; *) return 0 ;; esac
+  [ -d "$root" ] && return 0
+  echo "ERROR  WORK root $root does not exist: check cindata and set METASURF_WORK (e.g. another project area)" >&2
+  return 1
+}
+
 ms_export_caches() {   # pip, conda, torch and Hugging Face caches go to WORK, never to HOME
   ms_detect
   [ -z "$MS_CACHE" ] && return 0
@@ -164,7 +172,9 @@ ms_layout() {   # mode: safe | plan | migrate
   ms_detect
   local mode="${1:-safe}" rc=0 r line pair
   [ "$MS_SITE" = local ] && { echo "local layout: runs/ and logs/ stay in the repository (nothing to do)"; return 0; }
-  case "$mode" in plan|check) ;; *) mkdir -p "$MS_DATA" "$MS_SCR" || return 1; ms_save ;; esac
+  case "$mode" in plan|check) ;; *)
+    ms_root_ok || return 2
+    mkdir -p "$MS_DATA" "$MS_SCR" || return 1; ms_save ;; esac
   while IFS= read -r line; do
     for pair in $line; do
       ms_item "${pair%%:*}" "${pair#*:}" "$mode"; r=$?; [ $r -gt $rc ] && rc=$r
@@ -178,7 +188,7 @@ EOF
 ms_home_usage() {   # prints "<percent> <method>", or nothing when unknown. --quick skips du.
   local line pct dev mnt
   if command -v cindata >/dev/null 2>&1; then
-    line=$(timeout 30 cindata 2>/dev/null | grep -E "$HOME|/home" | head -n 1)
+    line=$(timeout 120 cindata 2>/dev/null | grep -E "$HOME|/home" | head -n 1)
     pct=$(echo "$line" | grep -oE '[0-9]+(\.[0-9]+)?%' | head -n 1 | tr -d %)
     [ -n "$pct" ] && { echo "${pct%.*} cindata"; return 0; }
   fi
@@ -215,8 +225,14 @@ ms_doctor() {
   echo "SCRATCH  ${METASURF_SCRATCH:-<unset>}  -> logs/tmp $MS_SCR"
   [ -n "${FAST:-}" ] && echo "FAST     $FAST (fast project storage: optional for I/O-heavy runs, WORK stays the default)"
   # 1. tiers
-  if [ ! -d "$METASURF_WORK" ] && ! mkdir -p "$METASURF_WORK" 2>/dev/null; then echo "ERROR  WORK $METASURF_WORK missing / not writable"; err=1
+  ms_root_ok 2>/dev/null || { ms_root_ok 2>&1; err=1; }
+  if [ ! -d "$METASURF_WORK" ]; then echo "info   $METASURF_WORK does not exist yet: layout/migrate will create it"
   elif [ ! -w "$METASURF_WORK" ]; then echo "ERROR  WORK $METASURF_WORK not writable"; err=1; fi
+  if [ "$MS_SITE" = cineca ] && command -v cindata >/dev/null 2>&1; then
+    case "$(timeout 120 cindata 2>/dev/null)" in *"$(dirname "$METASURF_WORK")"*) ;;
+      *) echo "WARN   $(dirname "$METASURF_WORK") is not listed by cindata (expired or not yet active project?): consider METASURF_WORK"; warn=1 ;;
+    esac
+  fi
   case "$(ms_realpath "$METASURF_WORK")/" in "$(ms_realpath "$HOME")"/*) echo "WARN   WORK is inside HOME: set METASURF_WORK"; warn=1 ;; esac
   ms_in_scratch "$(ms_realpath "$METASURF_WORK")" && { echo "ERROR  WORK is inside scratch: set METASURF_WORK"; err=1; }
   if [ -z "${METASURF_SCRATCH:-}" ]; then echo "WARN   no scratch variable found (CINECA_SCRATCH, SCRATCH, TMPDIR): set METASURF_SCRATCH"; warn=1
