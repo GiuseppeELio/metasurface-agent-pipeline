@@ -1,6 +1,7 @@
 hpc/site.env
 hpc/site.env.*
 !hpc/site.env.example
+hpc/storage.env
 runs/
 logs/
 queue/

@@ -20,9 +20,12 @@ Work in **English** in everything you write to the repository: code, configs, co
   - paths, e-mails.
 
   Never write any of it into tracked files, configs, figures or commit messages.
-- Only the bridge talks to the cluster. Requests go through `queue/*.req` and the allowed sub-commands: `submit`, `array`, `meep`, `check`.
+- Only the bridge talks to the cluster. Requests go through `queue/*.req` and the allowed sub-commands: `submit`, `array`, `meep`, `check`, `doctor`.
 - Ask before spending significant compute. Give the user an estimate (GPU hours, and core-hours in billing units when known) before any request above about 1 GPU-hour.
 - Do not overwrite or delete the user's runs. New runs get new names (`--tag`, `--set name=`).
+- **Storage on a cluster** (section 1b): HOME holds code and configs only; persistent data goes to WORK, never to
+  scratch (not even through a symlink). Run `doctor` when you set up a cluster and whenever the watcher writes
+  `queue/.storage_warning`; tell the user if HOME is above 80 %.
 
 ## 1. First-run onboarding (do this once, before any computation)
 
@@ -62,10 +65,14 @@ Check whether `hpc/site.env` exists. If it does not, ask the user, one short blo
    ```bash
    ./hpc/bridge.sh login        # slurm only, if SSH_LOGIN_CMD is set
    ./hpc/bridge.sh push         # slurm only
-   ./hpc/bridge.sh setup        # creates .venv on the target
+   ./hpc/bridge.sh doctor       # slurm only: storage tiers, HOME quota (section 1b)
+   ./hpc/bridge.sh setup        # creates .venv on the target (in WORK on a cluster)
    ./hpc/bridge.sh watch        # keep running; this is the agent mode
    ```
    In zsh, do not paste inline `# comments` after commands.
+   If `doctor` reports data in HOME (an older installation), show the user `./hpc/bridge.sh storage migrate` (dry
+   run) and let them decide on `--apply`. If it cannot find WORK or SCRATCH, ask the user for the paths and set
+   `METASURF_WORK` / `METASURF_SCRATCH` in `hpc/site.env`.
 6. Submit `check` (write `queue/check.req` containing `check`). Read the log:
    - `cuda available True`, and the eig benchmark;
    - if CUDA is not available, the driver is probably too old for the wheel: re-run `setup` with the cu118 settings.
@@ -120,6 +127,51 @@ Check whether `hpc/site.env` exists. If it does not, ask the user, one short blo
 
 Record the hardware facts you learn in `hpc/site.env` comments, not in tracked files. Examples: GPU model, driver, s/iteration, GPUs per user, billing units per job.
 
+## 1b. Storage on a cluster (HOME / WORK / SCRATCH)
+
+HPC sites give each user a small, backed-up HOME, a large project area (WORK) and a fast scratch area that the
+site purges (files older than a few weeks are deleted). The pipeline uses them like this:
+
+| Tier | Holds | CINECA (Galileo100, Leonardo) | Generic fallback |
+|---|---|---|---|
+| HOME | code, configs, `hpc/site.env` only | `$HOME` | `$HOME` |
+| WORK | `runs/`, final results, `logs/` (last 200 lines of each job), `.venv`, `.meep-env`, `.mamba`, pip/conda/torch/HF caches, materials database | `$WORK/$USER` | `$WORK`, `$PROJECT`, `$STORE` |
+| SCRATCH | SLURM logs, solver temporary files (`TMPDIR`), intermediate checkpoints | `$CINECA_SCRATCH` | `$SCRATCH`, `$TMPDIR` |
+
+Rules:
+
+- Never place persistent data in scratch, not even through a symlink. A `~/.local` or an environment linked into
+  scratch disappears at the next purge and breaks the software that uses it.
+- The repository keeps its usual paths. On a cluster, `runs/`, `logs/`, `.venv`, `.meep-env`, `.mamba` and the
+  materials database are symlinks into `$METASURF_WORK/metasurf/` (`hpc/storage.sh layout`, run automatically by
+  `setup` and before every submission). Run folders are therefore `$METASURF_WORK/metasurf/runs/<run_name>/`.
+- The bridge sends `--output/--error` to `$METASURF_SCRATCH/metasurf/<run_name>/`. At the end of every job, also
+  after a failure or the walltime, `ms_job_end` copies the latest intermediate checkpoint into the run folder, the
+  files the job wrote to `$METASURF_JOB_OUT` into `$METASURF_WORK/metasurf/results/<run_name>/`, and the last 200
+  lines of the SLURM log into `logs/<run_name>/` (WORK). Read those tails (`log <id>` finds them) for the analysis.
+- `PIP_CACHE_DIR`, `CONDA_PKGS_DIRS`, `TORCH_HOME`, `HF_HOME` (and `XDG_CACHE_HOME`, `MPLCONFIGDIR`) point to
+  `$METASURF_WORK/metasurf/cache` in the setup scripts and in the jobs.
+- Before each submission the bridge warns if HOME is above 80 % (`METASURF_HOME_WARN`).
+
+Tier detection is automatic (`./hpc/bridge.sh storage paths` shows it). The user can override it in
+`hpc/site.env` with `METASURF_WORK` / `METASURF_SCRATCH`; a second checkout on the same cluster (for example a
+release copy) needs `METASURF_INSTANCE=<name>`, so that its runs do not mix with the first. On a local machine
+nothing changes: WORK and SCRATCH are the repository itself.
+
+Commands (they run on the target through the bridge):
+
+- `./hpc/bridge.sh doctor`: tier variables, HOME quota, symlinks from HOME into scratch, data still in HOME.
+  The agent can queue it too (`queue/<name>.req` containing `doctor`; report in `queue/done/<name>.req.state`).
+- `./hpc/bridge.sh storage migrate` (dry run), then `./hpc/bridge.sh storage migrate --apply`: moves existing
+  `runs/`, `logs/`, environments and database of this checkout to WORK with rsync, verifies, removes the
+  originals and leaves symlinks. It refuses while the user has jobs in the queue. **Only the user starts
+  `--apply`**: show the dry run first and ask.
+- Problems outside the repository (a symlink from HOME into scratch, big caches in `~/.cache` or `~/.conda`) are
+  reported, never changed: explain them to the user and give the commands.
+
+On Leonardo, `$FAST` (fast project storage) can help I/O-heavy work (large field dumps, many small files). Keep
+WORK as the default; topology optimization and RCWA runs are compute-bound and write little.
+
 ## 2. Job protocol
 
 - One request = one file `queue/<unique_name>.req` with **one line**, for example:
@@ -129,14 +181,18 @@ Record the hardware facts you learn in `hpc/site.env` comments, not in tracked f
     `<script>.py` (e.g. `validation/meep_lens.py`). The whole list runs in one CPU job; a failing line is
     reported in the log and the next one runs.
   - `check`
+  - `doctor` (storage check on a cluster, section 1b)
 - Values in list files are split on whitespace and are **not** shell-unquoted. Write JSON without spaces and without quotes around the argument: `--set period_nm=[8400.0,700.0]`, `--set init_shape={"type":"disk","radius_nm":160}`.
 - State files:
   - `queue/.heartbeat`, `queue/.watcher_state` (`ok`, `running …`, or `ssh_down` → ask the user to run `login`);
   - `queue/.squeue`;
   - `queue/done/<name>.req.state` (SLURM `sacct` line), `queue/failed/<name>.req.err`.
-- Results appear in `runs/<run_name>/` after the job finishes: in slurm mode the watcher pulls them. Logs are in `logs/`.
+- Results appear in `runs/<run_name>/` after the job finishes: in slurm mode the watcher pulls them. Logs are in
+  `logs/` (locally); on a cluster the full SLURM log is in scratch and the last 200 lines in `logs/<run_name>/`
+  (section 1b).
 - Clusters often allow only **one GPU per user**: array tasks then run sequentially. Estimate the wall time from previous s/iteration figures.
-- Remote `checkpoint.pt` files are not pulled, but they stay on the target and can be used with `--init`.
+- Remote `checkpoint.pt` files are not pulled, but they stay on the target (in WORK) and can be used with `--init`
+  or `--resume`.
 - `runs/` is **never pushed** to the target. Anything a remote job reads from `runs/` must be produced there. Put
   the producing step as an earlier line of the same list: `metalens.py ...` before `validation/meep_lens.py ...`,
   or `tools/seed_examples.py` to install the worked example on the target.

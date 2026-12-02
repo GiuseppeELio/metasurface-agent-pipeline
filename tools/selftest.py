@@ -9,6 +9,7 @@ Run it after installing the environment, after updating torch/torcwa/numpy, and 
 It seeds the worked example into runs/ if needed (tools/seed_examples.py, never overwrites), writes its outputs
 under *_selftest names and removes them at the end (unless --keep). Your own runs are never touched.
 References and tolerances: tools/selftest_reference.json. Exit code 0 = all checks pass.
+On a cluster it also prints the problems found by `hpc/storage.sh doctor` (HOME quota, data outside WORK).
 """
 import argparse
 import json
@@ -93,6 +94,17 @@ if a.full:
 
 ok = all(res)
 print(f"[selftest] {'ALL PASSED' if ok else 'FAILED'} ({sum(res)}/{len(res)})")
+# Storage layout on a cluster (hpc/storage.sh doctor): reported, does not change the verdict above.
+try:
+    st = subprocess.run(["bash", str(HERE / "hpc" / "storage.sh"), "doctor"], cwd=HERE, capture_output=True, text=True,
+                        timeout=600)
+    issues = [ln for ln in st.stdout.splitlines() if ln.startswith(("ERROR", "WARN", "MOVE"))]
+    if issues:
+        print("[selftest] storage issues (fix with ./hpc/bridge.sh storage doctor / migrate):")
+        for ln in issues:
+            print("  " + ln)
+except Exception as e:
+    print(f"[selftest] storage check skipped: {e}")
 if not a.keep:
     for p in created:
         if p.is_dir():

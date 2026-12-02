@@ -9,16 +9,18 @@ options. All commands run from the repository root. Python commands assume the e
 | Command | When | What it does |
 |---|---|---|
 | `login` | Slurm mode; start of a session, or when the watcher reports `ssh_down` | Runs `SSH_LOGIN_CMD` from `hpc/site.env`, e.g. a 2FA or SSH-certificate helper. Credentials are typed by the user only. |
-| `push` / `pull` | Slurm mode; the watcher calls them automatically | rsync of code to the cluster / of `runs/` and `logs/` back. Checkpoints stay remote. |
-| `setup` | Once per target, and after changing the torch wheel | Creates `.venv` (torch, torcwa, numpy, scipy, matplotlib). Uses `TORCH_INDEX`/`TORCH_SPEC` (match the GPU driver) and `ENV_MODULES`. |
+| `push` / `pull` | Slurm mode; the watcher calls them automatically | rsync of code to the cluster / of `runs/` and `logs/` back. Checkpoints stay remote. On a cluster `runs/` and `logs/` live in WORK (symlinks); `logs/` holds the last 200 lines of each job, the full SLURM logs are in scratch. |
+| `setup` | Once per target, and after changing the torch wheel | Creates `.venv` (in WORK on a cluster, pip cache in WORK; torch, torcwa, numpy, scipy, matplotlib). Uses `TORCH_INDEX`/`TORCH_SPEC` (match the GPU driver) and `ENV_MODULES`. |
 | `setup-meep` | Once, if FDTD validation is needed | Installs Meep (MPI build, conda-forge) in `.meep-env` with a private micromamba. Needs internet. |
+| `doctor` | Slurm mode; on a new site, after a migration, when the watcher writes `queue/.storage_warning` | Storage check on the target (`hpc/storage.sh doctor`): WORK/SCRATCH found and writable, HOME quota (warning above 80 %), symlinks from HOME into scratch, `runs/` and environments still in HOME. Exit 0 ok, 1 warnings, 2 errors. Also accepted as a queue request. |
+| `storage paths` / `layout` / `migrate [--apply]` | Slurm mode; once per cluster, and to move an older installation | `paths` shows the tiers; `layout` creates the WORK/SCRATCH folders and the symlinks `runs/`, `logs/`, `.venv`, ... into `$METASURF_WORK/metasurf/` (safe, automatic before each submission); `migrate` moves existing data from the checkout to WORK (rsync, verify, remove, symlink). Dry run without `--apply`; refuses while jobs are queued. |
 | `check` | After `setup`, and on a new site | Short GPU job: is CUDA visible? Times the complex eigendecomposition. |
 | `submit <config> [args]` | A single optimization | Runs `run_topopt.py --config <config> [args]` on one GPU (Slurm job or local). |
 | `array <list.txt>` | Sweeps, multi-start, libraries, pipelines of dependent steps | One task per line: `run_topopt.py` arguments, or a line starting with `<script>.py`. At most `MAX_PARALLEL_GPU` tasks run at the same time. |
 | `meep <list.txt>` | Independent validation | One `validation/meep_validate.py` call per line (or a line starting with `<script>.py`), with MPI on a CPU node (`CPU_SBATCH`) or locally (`LOCAL_MPI_NP`). |
-| `status`, `log <id>`, `cancel <id>` | Monitoring | `squeue`, last log lines, `scancel`. |
+| `status`, `log <id> [n]`, `cancel <id>` | Monitoring | `squeue`, last log lines (scratch log, or the tail kept in WORK), `scancel`. |
 | `usage [YYYY-MM-DD]` | Budget tracking during the day | Sums elapsed × billing units of your jobs from `sacct`. Site budget tools are often updated only nightly. |
-| `watch` | Agent mode, keep it running | Executes `queue/*.req` requests (only `submit`, `array`, `meep`, `check`; shell metacharacters rejected). Reports state in `queue/.heartbeat`, `.watcher_state` and `.squeue`. |
+| `watch` | Agent mode, keep it running | Executes `queue/*.req` requests (only `submit`, `array`, `meep`, `check`, `doctor`; shell metacharacters rejected). Storage warnings of a submission go to `queue/.storage_warning`. Reports state in `queue/.heartbeat`, `.watcher_state` and `.squeue`. |
 
 ## B. Optimization — `run_topopt.py`
 

@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The pipeline is improve
 says what changed and why, so that results obtained with earlier versions can be traced.
 
 
+## [0.5.0] - 2026-12-02
+
+- **HPC storage layout (HOME / WORK / SCRATCH)**, `hpc/storage.sh`. On CINECA Galileo100 the pipeline had filled
+  90 % of the HOME quota (runs, logs, a 5 GB virtual environment, the Meep environment), and a `~/.local` linked
+  into scratch was purged by the site after 40 days. Now, on a cluster:
+  - HOME holds code, configs and `hpc/site.env` only;
+  - WORK (`$WORK/$USER` on CINECA; `$WORK`, `$PROJECT`, `$STORE` elsewhere) holds `runs/`, `logs/`, `.venv`,
+    `.meep-env`, `.mamba`, the materials database and the pip/conda/torch/Hugging Face caches. The repository keeps
+    its paths: they are symlinks into `$METASURF_WORK/metasurf/`;
+  - SCRATCH (`$CINECA_SCRATCH`; `$SCRATCH`, `$TMPDIR`) holds the SLURM logs (`--output/--error` in
+    `$METASURF_SCRATCH/metasurf/<run_name>/`), `TMPDIR` and intermediate checkpoints. Persistent data never go
+    there, not even through a symlink.
+  - Tiers are detected per site and can be overridden in `hpc/site.env` (`METASURF_WORK`, `METASURF_SCRATCH`,
+    `METASURF_INSTANCE` for a second checkout). Locally nothing changes.
+- **End-of-job step** in the SLURM templates (`ms_job_begin` / `ms_job_end`), also on failure and at the walltime:
+  latest intermediate checkpoint into the run folder, files in `$METASURF_JOB_OUT` into
+  `results/<run_name>/`, last 200 lines of the SLURM log into `logs/<run_name>/` (WORK).
+- `run_topopt.py`: intermediate checkpoints go to `$METASURF_CKPT_DIR` when set (cluster jobs), the final one to
+  the run folder as before. `--resume` from a scratch checkpoint keeps the outputs in `runs/`.
+- **Checks**: `./hpc/bridge.sh doctor` (also a queue request) reports missing WORK/SCRATCH, HOME above 80 %
+  (`cindata`, `quota`, or `du` with `METASURF_HOME_QUOTA_GB`), symlinks from HOME into scratch and data still in
+  HOME. Every submission warns when HOME is above 80 % (`queue/.storage_warning` in agent mode). The self-test
+  prints the storage problems it finds.
+- **Migration** of existing installations: `./hpc/bridge.sh storage migrate [--apply]` (rsync, verify, remove,
+  symlink; dry run by default, refuses while jobs are queued).
+- `hpc/bridge.sh`: `push` uses `--keep-dirlinks` and anchored excludes, so the remote symlinks into WORK survive
+  `--delete`; per-cluster profiles `hpc/site.env.*` are no longer pushed; `setup` and `setup-meep` build the
+  environments in WORK; `log <id>` reads the scratch log or the tail kept in WORK.
+- Docs: AGENTS.md section 1b, README "Storage on HPC systems", `docs/COMMANDS.md`, `hpc/site.env.example`.
+
 ## [0.4.0] - 2026-11-26
 
 - **COMSOL validation (optional, local)** in `validation/comsol/`: a third, independent solver (finite elements,

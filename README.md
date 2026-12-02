@@ -208,7 +208,30 @@ The agent writes one-line requests into `queue/` (`submit`, `array`, `meep` or `
 3. pulls the results;
 4. moves the request to `queue/done/`.
 
-The watcher only executes those four sub-commands and rejects shell metacharacters. Credentials never pass through the agent: login and 2FA stay with the user (`SSH_LOGIN_CMD`).
+The watcher only executes those sub-commands (plus the read-only `doctor`) and rejects shell metacharacters. Credentials never pass through the agent: login and 2FA stay with the user (`SSH_LOGIN_CMD`).
+
+### Storage on HPC systems
+
+On a cluster the pipeline keeps only code and configs in HOME:
+
+| Tier | Holds | CINECA (G100, Leonardo) | Generic fallback |
+|---|---|---|---|
+| HOME | code, configs, `hpc/site.env` | `$HOME` | `$HOME` |
+| WORK | runs, results, environments, caches, materials database | `$WORK/$USER` | `$WORK`, `$PROJECT`, `$STORE` |
+| SCRATCH | SLURM logs, temporary files, intermediate checkpoints | `$CINECA_SCRATCH` | `$SCRATCH`, `$TMPDIR` |
+
+`runs/`, `logs/`, `.venv` and `.meep-env` become symlinks into `$METASURF_WORK/metasurf/`. Each job copies its
+final files and the last 200 lines of its log to WORK when it ends, also after a failure. Persistent data never go
+to scratch, which the site purges. Locally nothing changes.
+
+```bash
+./hpc/bridge.sh doctor                    # tiers, HOME quota, symlinks into scratch, data still in HOME
+./hpc/bridge.sh storage migrate           # dry run: what an older installation would move to WORK
+./hpc/bridge.sh storage migrate --apply   # move it (rsync, verify, remove, symlink)
+```
+
+Auto-detection can be overridden in `hpc/site.env` (`METASURF_WORK`, `METASURF_SCRATCH`); details in
+[AGENTS.md](AGENTS.md), section 1b.
 
 ## Repository layout
 
@@ -218,7 +241,8 @@ configs/          example configurations (JSON)
 tools/            sweep generators, materials database (fetch_materials.py), self-test (selftest.py),
                   achromatic-lens tools (tio2_lut.py, achro_tio2.py), cross-machine benchmark (benchmark.py)
 validation/       Meep FDTD validation; validation/comsol/: optional COMSOL (finite elements) check
-hpc/              bridge.sh, environment setup, generic SLURM job templates, site.env.example
+hpc/              bridge.sh, environment setup, storage layout (storage.sh), generic SLURM job templates,
+                  site.env.example
 examples/         worked example: finished runs of the silicon case study at 1550 nm
 AGENTS.md         instructions for AI agents working with this repository
 ```

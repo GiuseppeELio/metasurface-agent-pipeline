@@ -1,12 +1,17 @@
 #!/bin/bash
 # Create the Python environment (.venv in the repository root) with torch + dependencies.
+# On a cluster the environment is built in WORK ($METASURF_WORK/metasurf/venv) and .venv is a symlink to it;
+# pip caches go to WORK as well (hpc/storage.sh). Locally nothing changes.
 # On a cluster run it on a LOGIN node (compute nodes usually have no internet) via ./hpc/bridge.sh setup.
 #   TORCH_INDEX  wheel index matching the GPU driver, e.g. https://download.pytorch.org/whl/cu126
 #                (old drivers, CUDA 11.x: .../whl/cu118 with TORCH_SPEC=torch==2.7.1); empty = PyPI default
 #   MODULES      environment modules to load first (space separated), e.g. "python/3.11"
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VENV="$PWD/.venv"
+# shellcheck disable=SC1091
+source hpc/storage.sh
+ms_export_caches
+VENV=$(ms_env_prefix .venv)
 if [ -n "${MODULES:-}" ] && command -v module >/dev/null 2>&1; then module purge || true; module load $MODULES; fi
 # Some sites (e.g. CINECA Leonardo) put their own pip/packages on PYTHONPATH in the python module;
 # they would shadow the venv, so drop it.

@@ -151,6 +151,8 @@ def main():
         ckpt = torch.load(a.resume, map_location="cpu", weights_only=False)
         cfg = ckpt["config"]
         out = Path(a.resume).parent
+        if not (out / "config.json").exists() and (Path(a.outdir) / out.name).is_dir():
+            out = Path(a.outdir) / out.name  # resumed from an intermediate checkpoint in scratch: outputs stay in runs/
     else:
         cfg = json.loads(Path(a.config).read_text())
         for kv in a.set:
@@ -175,6 +177,11 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         (out / "config.json").write_text(json.dumps(cfg, indent=2))
     o = cfg["optimizer"]
+    # Intermediate checkpoints go to scratch when the job sets METASURF_CKPT_DIR (hpc/storage.sh, cluster jobs);
+    # the final one always goes to the run folder. The end-of-job step copies the latest one to the run folder
+    # if the job stops early (walltime, failure).
+    ckpt_dir = os.environ.get("METASURF_CKPT_DIR")
+    ckpt_tmp = Path(ckpt_dir) / out.name / "checkpoint.pt" if ckpt_dir else out / "checkpoint.pt"
 
     device = pick_device(a.device)
     if device.type == "cuda":
@@ -278,8 +285,10 @@ def main():
                 extra = "  [" + " ".join(f"{float(v):.3f}" for v in foms.detach().cpu()) + "]" if len(foms) > 1 else ""
                 print(f"it {it:5d}/{iters}  FoM {f:.4f}{extra}  beta {betas[it]:7.2f}  {el:7.1f}s", flush=True)
             if (it + 1) % o["checkpoint_every"] == 0 or it == iters - 1:
+                ckpt_path = out / "checkpoint.pt" if it == iters - 1 else ckpt_tmp
+                ckpt_path.parent.mkdir(parents=True, exist_ok=True)
                 torch.save({"config": cfg, "iter": it, "rho": rho.cpu(), "m": m.cpu(), "v": v.cpu(), "history": hist},
-                           out / "checkpoint.pt")
+                           ckpt_path)
                 np.savez_compressed(out / "rho_history.npz", **rho_hist)
                 with open(out / "history.csv", "w", newline="") as fh:
                     fields = list(dict.fromkeys(k for h in hist for k in h))
