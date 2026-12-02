@@ -32,6 +32,11 @@ says what changed and why, so that results obtained with earlier versions can be
 - `hpc/bridge.sh`: `push` uses `--keep-dirlinks` and anchored excludes, so the remote symlinks into WORK survive
   `--delete`; per-cluster profiles `hpc/site.env.*` are no longer pushed; `setup` and `setup-meep` build the
   environments in WORK; `log <id>` reads the scratch log or the tail kept in WORK.
+- `storage.sh` never creates the site's WORK root: on Leonardo `$WORK` pointed to a project without a work area,
+  and `doctor` reports a WORK area that `cindata` does not list (use `METASURF_WORK` for another project area).
+- Tested on CINECA Galileo100 and Leonardo: existing installations migrated with `storage migrate --apply`
+  (about 7 GB per checkout, mostly the virtual environments), GPU check job with the log in scratch and the tail in
+  WORK, environments working through the symlinks.
 - Docs: AGENTS.md section 1b, README "Storage on HPC systems", `docs/COMMANDS.md`, `hpc/site.env.example`.
 
 ## [0.4.0] - 2026-11-26
