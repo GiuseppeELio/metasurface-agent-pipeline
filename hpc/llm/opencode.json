@@ -1,0 +1,46 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "metasurf-llm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Cluster LLM (llama.cpp via hpc/bridge.sh llm-tunnel)",
+      "options": {
+        "baseURL": "http://127.0.0.1:{env:LLM_LOCAL_PORT}/v1",
+        "apiKey": "{env:METASURF_LLM_KEY}"
+      },
+      "models": {
+        "__LLM_ALIAS__": {
+          "name": "__LLM_NAME__ (llama.cpp)",
+          "limit": {
+            "context": __LLM_CTX__,
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+  "model": "metasurf-llm/__LLM_ALIAS__",
+  "small_model": "metasurf-llm/__LLM_ALIAS__",
+  "permission": {
+    "edit": "ask",
+    "bash": {
+      "*": "ask",
+      "*bridge.sh*": "deny",
+      "*ssh *": "deny",
+      "ssh*": "deny",
+      "*scp *": "deny",
+      "*rsync*": "deny",
+      "*sbatch*": "deny",
+      "*scancel*": "deny",
+      "*srun*": "deny",
+      "*salloc*": "deny",
+      "*squeue*": "deny",
+      "*sacct*": "deny",
+      "*hpc/storage.sh*": "deny",
+      "*watch*": "deny"
+    }
+  },
+  "instructions": [
+    "docs/AGENT_LESSONS.md"
+  ]
+}

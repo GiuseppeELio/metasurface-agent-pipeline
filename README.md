@@ -68,6 +68,10 @@ licence, see [`validation/comsol/`](validation/comsol/README.md)).
 | Independent FDTD runs (periodic designs / metalens) | `validation/meep_validate.py`, `validation/meep_lens.py` | `meep_res<R>.json`, `meep_lens_res<R>.json` |
 | Optional finite-element check with a local COMSOL 6.4 (Wave Optics): model generation, batch solve, verdict | [`validation/comsol/`](validation/comsol/README.md) (tested on the freeform metagrating of the paper) | `.java`/`.class` models, `comsol_validation.json` |
 | Cross-machine benchmark (timing and agreement) | `tools/benchmark.py`, `tools/bench_report.py` | `benchmark.json`, table and figures |
+| Analysis checklist computed from the run files (units, worst case within the tolerance, missing data marked) | `tools/check_run.py` | text report, comparison table |
+| Queue requests that are valid by construction (script, options, runs available on the target, no duplicates) | `tools/queue_job.py` | `sweeps/<name>.txt`, `queue/<name>.req` |
+| Session journal to resume work across agent sessions | `tools/journal.py` | `journal/<session>.md`, `journal/INDEX.md` |
+| Optional open-weight model as the agent, served by llama.cpp on the cluster | [`docs/LOCAL_AI.md`](docs/LOCAL_AI.md) | test protocol and results |
 
 Every run reports:
 
@@ -193,6 +197,25 @@ Mac mini with 16 GB: 2.4 M DOF, under 2 minutes per polarization. Efficiency of 
 In y, COMSOL is converged with the mesh while RCWA still decreases with the truncation (0.664 → 0.646 → 0.636).
 Details, commands and the variables to read in the GUI: [`validation/comsol/README.md`](validation/comsol/README.md).
 
+## Local AI: open-weight models as the agent (optional, experimental)
+
+For users without a commercial agent, the pipeline can be driven by an open-weight model served with llama.cpp on
+the GPUs of the cluster; the agent harness (opencode) runs on the user's machine and reaches the server through the
+bridge. The same tests (protocol, queue operation, analysis, one design iteration) were run with three models on
+CINECA Leonardo (A100-SXM-64GB):
+
+| Model (quantization, GPUs) | Protocol | Analysis | Queue operation | Design iteration | GPU-h |
+|---|---|---|---|---|---|
+| Qwen3.5-9B (Q8_0, 1) | partial | fail | fail | – | ≈ 2.7 |
+| Qwen3.5-27B (Q8_0, 1), with lessons and tools | pass | pass | fail | almost | ≈ 3.9 |
+| DeepSeek-V4-Flash (UD-IQ4_XS, 3) | pass | pass | pass (2 interventions) | analysis pass | ≈ 5.0 |
+
+The largest model analyses results correctly and operates the queue, but still needs supervision for decisions
+(it queued a run identical to an existing one, and misread its own blocked command as a connection failure).
+The tests also produced tools that make every agent more reliable: `tools/check_run.py`, `tools/queue_job.py`,
+`tools/journal.py` and `docs/AGENT_LESSONS.md`. Setup, commands, protocol and detailed results:
+[`docs/LOCAL_AI.md`](docs/LOCAL_AI.md).
+
 ## Agent mode (local or HPC)
 
 ```bash
@@ -201,14 +224,14 @@ cp hpc/site.env.example hpc/site.env        # normally the agent fills this in w
 ./hpc/bridge.sh watch                        # keep this terminal open
 ```
 
-The agent writes one-line requests into `queue/` (`submit`, `array`, `meep` or `check`). The watcher validates them, then:
+The agent writes one-line requests into `queue/` (`submit`, `array`, `meep` or `check`), normally with `tools/queue_job.py`, which checks them first. The watcher validates them, then:
 
 1. in slurm mode, syncs the code and submits the job;
 2. follows the job;
 3. pulls the results;
 4. moves the request to `queue/done/`.
 
-The watcher only executes those sub-commands (plus the read-only `doctor`) and rejects shell metacharacters. Credentials never pass through the agent: login and 2FA stay with the user (`SSH_LOGIN_CMD`).
+The watcher only executes those sub-commands (plus the read-only `doctor`), rejects shell metacharacters and requests that cannot work (a `submit` without a JSON config, a missing list; reason in `queue/failed/`), and writes the log folder of each finished request into `queue/done/<name>.req.state`. Credentials never pass through the agent: login and 2FA stay with the user (`SSH_LOGIN_CMD`).
 
 ### Storage on HPC systems
 
@@ -239,10 +262,12 @@ Auto-detection can be overridden in `hpc/site.env` (`METASURF_WORK`, `METASURF_S
 ptopt/            problem definition, materials, objectives, morphology tools
 configs/          example configurations (JSON)
 tools/            sweep generators, materials database (fetch_materials.py), self-test (selftest.py),
-                  achromatic-lens tools (tio2_lut.py, achro_tio2.py), cross-machine benchmark (benchmark.py)
+                  achromatic-lens tools (tio2_lut.py, achro_tio2.py), cross-machine benchmark (benchmark.py),
+                  checklist (check_run.py), queue requests (queue_job.py), session journal (journal.py)
 validation/       Meep FDTD validation; validation/comsol/: optional COMSOL (finite elements) check
 hpc/              bridge.sh, environment setup, storage layout (storage.sh), generic SLURM job templates,
-                  site.env.example
+                  site.env.example; hpc/llm/: optional local open-weight model (docs/LOCAL_AI.md)
+docs/             command reference, benchmark, local AI, lessons learned by agents (AGENT_LESSONS.md)
 examples/         worked example: finished runs of the silicon case study at 1550 nm
 AGENTS.md         instructions for AI agents working with this repository
 ```

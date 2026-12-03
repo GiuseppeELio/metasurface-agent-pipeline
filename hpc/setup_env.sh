@@ -28,3 +28,4 @@ python -m pip install --no-deps torcwa          # RCWA solver (LGPL); --no-deps 
 echo "${MODULES:-}" > "$VENV/.modules"
 python -c "import torch, torcwa; print('torch', torch.__version__, '| cuda build', torch.version.cuda, '| cuda available', torch.cuda.is_available())"
 echo "OK: environment in $VENV"
+bash hpc/seed_examples.sh || echo "[seed] could not install the worked examples (run ./hpc/bridge.sh seed)"

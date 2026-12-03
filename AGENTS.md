@@ -8,6 +8,8 @@ the device should do. Your job:
 3. analyse the results with the checklist below;
 4. propose (and, with the user's consent, launch) the next iteration.
 
+**Before anything else, read `docs/AGENT_LESSONS.md`**: mistakes agents made with this repository and the rules that prevent them.
+
 Work in **English** in everything you write to the repository: code, configs, comments, docs and figure labels. Talk to the user in the user's language.
 
 ---
@@ -174,6 +176,12 @@ WORK as the default; topology optimization and RCWA runs are compute-bound and w
 
 ## 2. Job protocol
 
+**Create requests with `tools/queue_job.py`**, not by hand: it checks the script, its options and the runs it
+reads, then writes the list and the request. `python3 tools/queue_job.py --name <name> <script.py> <arguments>`
+(optimizations: `... run_topopt.py --config configs/<cfg>.json ...`). When a request finishes, its
+`queue/done/<name>.req.state` gives the outcome and the log folder (`logs/<name>/`). The format below is what the
+tool writes; the watcher rejects requests that cannot work (reason in `queue/failed/<name>.req.err`).
+
 - One request = one file `queue/<unique_name>.req` with **one line**, for example:
   - `submit configs/<cfg>.json --iters 300 --tag v1`
   - `array sweeps/<list>.txt`. Each line of the list holds `run_topopt.py` arguments, or starts with `<script>.py` (`select_atoms.py`, `supercell.py`, `evaluate.py`).
@@ -193,16 +201,22 @@ WORK as the default; topology optimization and RCWA runs are compute-bound and w
 - Clusters often allow only **one GPU per user**: array tasks then run sequentially. Estimate the wall time from previous s/iteration figures.
 - Remote `checkpoint.pt` files are not pulled, but they stay on the target (in WORK) and can be used with `--init`
   or `--resume`.
-- `runs/` is **never pushed** to the target. Anything a remote job reads from `runs/` must be produced there. Put
-  the producing step as an earlier line of the same list: `metalens.py ...` before `validation/meep_lens.py ...`,
-  or `tools/seed_examples.py` to install the worked example on the target.
+- `runs/` is **never pushed** to the target. Anything a remote job reads from `runs/` must be produced there.
+  The worked examples (`examples/si1550_runs`) are already installed on the target by `./hpc/bridge.sh setup`
+  (the user can repeat it with `./hpc/bridge.sh seed`). For anything else, produce it there first, as a separate
+  request that finishes before the job that reads it (the lines of one list run in parallel):
+  `metalens.py ...` before `validation/meep_lens.py ...`.
 
 ## 3. Analysis checklist (apply to every finished run)
+
+**Run `python3 tools/check_run.py <run> [<run> ...]` first.** It computes items 1–7 and 9 from the files (units,
+worst case within the tolerance, comparison table) and marks what is missing as NOT AVAILABLE. Base your report
+on its output and add your interpretation; never quote or estimate a value it marks NOT AVAILABLE.
 
 1. **Energy balance:** T_total + R_total ≈ 1 for lossless materials (`order_analysis_binary`). A deviation larger than about 1% means a numerical problem.
 2. **Convergence:** `convergence_check.rel_diff` should be below 2–3%. Otherwise raise `order` and re-run, or at least re-evaluate with `evaluate.py`.
 3. **Binarization:** `fom_binary` ≈ `fom_final`, and `grayness` < 0.01. `grayness_raw_rho` may stay high: that is the latent density, not the design.
-4. **Fabrication robustness:** look at `robustness_binary` (exact edge shifts of ±5, ±10 and ±15 nm) and rank designs by the **worst case within the expected fabrication tolerance**, not by the nominal FoM. In our case studies the best nominal design was the most fragile.
+4. **Fabrication robustness:** look at `robustness_binary` (exact edge shifts of ±5, ±10 and ±15 nm) and rank designs by the **worst case within the expected fabrication tolerance**, not by the nominal FoM. In our case studies the best nominal design was the most fragile. A design without robustness data has an unknown worst case: it cannot be ranked first; evaluate it first (`evaluate.py`).
 5. **Feature size:** `feature_size` gives the percentage of solid or void in features narrower than 30, 40, 60 and 80 nm. Flag bridges or gaps below the lithography limit.
 6. **Where does the power go?** Read the per-order table, per polarization. The dominant loss channel (a parasitic order, or reflection) tells you what to change next: thickness, period, an anti-reflection layer, or the objective.
 7. **Local optima:** if a result is far from the target, check whether the initial geometry was sensible. Try other seeds, other initial shapes, or a start informed by a parametric sweep, before concluding it is impossible.
@@ -375,4 +389,36 @@ After each iteration, give:
 - your interpretation (physics, not just numbers);
 - **one concrete next step**, with its estimated cost.
 
-Keep a running log of decisions and results in a notes file of the user's choice, outside the repository or git-ignored.
+Keep the running log of decisions and results in the session journal (section 6).
+
+## 6. Session journal (resuming work across sessions)
+
+Your memory ends with the session; the journal does not. Every piece of work belongs to a named session in
+`journal/` (git-ignored, never pushed). Always use `tools/journal.py`: it sets the dates and keeps
+`journal/INDEX.md` up to date. Do not edit journal files by hand.
+
+**At the start of every conversation**, before anything else:
+1. Run `python3 tools/journal.py list` and show the user the sessions.
+2. Ask: resume one of them, or start a new one?
+   - **Resume:** run `python3 tools/journal.py resume <name>`. It prints the description, the last entries and
+     what changed in `queue/` and `runs/` since the last update. Analyse the finished runs with the checklist
+     (section 3) before proposing anything. Never resubmit a request that is already in `queue/done/` or pending.
+   - **New:** agree a short name with the user (lower case, hyphens, e.g. `sc8-refine`) and a one-line
+     description, then run `python3 tools/journal.py new <name> "<description>"`.
+
+**During the session**, add one entry each time something happens (`--kind` in brackets):
+- a request written to the queue, with its file name and the line it contains (`job`);
+- a result read, with the numbers that matter and where they come from (`result`);
+- a choice made with the user, and why (`decision`).
+
+**Before the session ends** (the user says stop, or you finish a stage), write a `next` entry that someone
+with no memory of the conversation can act on: what is running, what to check when it finishes, the
+proposed next step and its cost. Set the status with `python3 tools/journal.py status <name> paused`, or
+`done` when the work is complete.
+
+Example:
+```bash
+python3 tools/journal.py note sc8-refine "queue/sc8_lut8.req: array sweeps/sc8_lut8.txt (supercell.py --levels 8)" --kind job
+python3 tools/journal.py note sc8-refine "runs/sc8_lut8/summary.json: eta(+1)=0.87, library 0.95; T+R=1.000" --kind result
+python3 tools/journal.py note sc8-refine "When sc8_ref finishes: checklist, then Meep quick round (~0.5 h)" --kind next
+```

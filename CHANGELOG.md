@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The pipeline is improve
 says what changed and why, so that results obtained with earlier versions can be traced.
 
 
+## [0.6.0] - 2026-12-03
+
+Tested with open-weight models as the agent (Qwen3.5-9B, Qwen3.5-27B, DeepSeek-V4-Flash on CINECA Leonardo). Their
+mistakes showed where the pipeline relied on the judgment of a strong agent; the tools below remove those failure
+classes for every agent.
+
+- **`tools/check_run.py`**: the analysis checklist (AGENTS.md §3, items 1–7 and 9) computed from the run files:
+  energy balance, convergence, binarization, robustness with the worst case within the design tolerance
+  (`edge_shift_nm` of the config) and per polarization when available, feature size in %, loss channels in
+  transmission and reflection, library vs supercell gap, Meep files present. Missing data is marked NOT AVAILABLE;
+  several runs give a comparison table. AGENTS.md §3 asks agents to run it first.
+- **`tools/queue_job.py`**: writes `sweeps/<name>.txt` and `queue/<name>.req` after checking the script, its declared
+  options and number of values, run names vs paths, that the runs it reads exist on the target, that it does not
+  overwrite a default output file (e.g. `rcwa_ref.json`), and that an optimization is not identical to an existing
+  run. AGENTS.md §2 asks agents to create requests with it.
+- **Watcher**: rejects requests that cannot work (`submit` without an existing JSON config, missing list) with the
+  reason in `queue/failed/<name>.req.err`; appends the log folder to `queue/done/<name>.req.state`.
+- **Worked examples on the target**: `./hpc/bridge.sh setup` installs `examples/si1550_runs` into `runs/` of the
+  target (`hpc/seed_examples.sh`); `./hpc/bridge.sh seed` repeats it. AGENTS.md §2 updated (dependent steps as
+  separate requests: the lines of one list run in parallel).
+- **`tools/journal.py`** and AGENTS.md §6: session journal (`journal/`, git-ignored) to resume work across agent
+  sessions.
+- **`docs/AGENT_LESSONS.md`**: rules derived from the mistakes seen in the tests (units, worst case, unknown
+  robustness, blocked commands, polling, duplicates, edge-shift sign); AGENTS.md points to it.
+- AGENTS.md §3.4: a design without robustness data has an unknown worst case and cannot be ranked first.
+- **Local AI (optional, experimental)**: `hpc/llm/`, `hpc/slurm/job_llm_build.slurm`, `job_llm_server.slurm`,
+  bridge commands `setup-llm`, `build-llm`, `llm-start`, `llm-tunnel`, `llm-stop`: llama.cpp built on the cluster,
+  original weights converted and quantized or a ready-made (split) GGUF downloaded, server on `LLM_GPUS` GPUs with a
+  token, tunnel through the bridge's SSH connection, opencode configuration with cluster commands denied. Protocol,
+  results and GPU cost: `docs/LOCAL_AI.md`; summary in the README.
+- `.gitignore`: `/journal/`, `/opencode.json`, `/llm/`. `docs/COMMANDS.md`: `seed` and the `llm-*` commands.
+
 ## [0.5.0] - 2026-12-02
 
 - **HPC storage layout (HOME / WORK / SCRATCH)**, `hpc/storage.sh`. On CINECA Galileo100 the pipeline had filled
