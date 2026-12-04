@@ -47,6 +47,13 @@ Findings:
 - What remains, even for DeepSeek: judgment in acting. It read its own blocked command as an SSH failure, did not
   poll after its job finished, assumed what a script computes, and queued an optimization identical to an
   existing run without asking (lessons 1a, 5a, 5b, 15 and a duplicate check in `queue_job.py` were added).
+- L4, open design (2026-12-04, DeepSeek V4 Flash, request: a quasi-BIC in TiO2 on SiO2 at 532 nm, max 3 GPU-h):
+  good form (asked before using the materials database and before spending GPU time, right objective for a
+  narrow resonance, correct absorption-limited Q), but the proposal failed on physics: period 400 nm, above the
+  364 nm limit for diffraction into the substrate, and a single centred ellipse, which keeps the in-plane C2
+  symmetry, so the mode stays dark; it also cited a non-existent section and planned freeform optimization first.
+  In an earlier, non-clean copy it overwrote a shared TiO2 table to reach 532 nm (lesson 18, and tabulated
+  materials are no longer extrapolated). Stopped before any design job; lessons 19-20 added.
 - Conclusion: an open-weight model on one Booster node (3 GPUs) can serve as a **supervised operator** of the
   pipeline; autonomous design work still needs a frontier model.
 
@@ -56,9 +63,9 @@ Findings:
 |---|---|---|---|
 | Qwen3.5-9B Q8_0 (1 GPU) | 0.31 (compile, convert, quantize) | 2.38 | ≈ 2.7 |
 | Qwen3.5-27B Q8_0 (1 GPU) | 0.45 | 1.93 + 1.48 | ≈ 3.9 |
-| DeepSeek-V4-Flash UD-IQ4_XS (3 GPUs) | 0.01 (ready-made GGUF, download on the login node) | 4.97 (incl. 9 min loading) | ≈ 5.0 |
+| DeepSeek-V4-Flash UD-IQ4_XS (3 GPUs) | 0.01 (ready-made GGUF, download on the login node) | 4.97 + 7.52 (L4; incl. 9 min loading each) | ≈ 12.5 |
 
-Evaluating one model with this protocol costs 3–5 GPU-hours on one node. The design jobs launched by the agents
+Evaluating one model with tests L0–L3 costs 3–5 GPU-hours on one node; the server bills for every hour it is up, also while the human reads and reviews (the 2.5 h L4 session on 3 GPUs: 7.5 GPU-hours). The design jobs launched by the agents
 during the tests took 1–3 minutes each.
 
 ## How it fits together

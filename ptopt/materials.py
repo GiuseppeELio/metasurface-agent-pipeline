@@ -9,13 +9,19 @@ MATERIALS_DIR = Path(__file__).resolve().parent.parent / "materials"
 
 class TabulatedMaterial:
     def __init__(self, path):
+        self.path = Path(path)
         data = np.loadtxt(path)
         self.lam, self.n, self.k = data[:, 0], data[:, 1], data[:, 2]
         self._n = interp1d(self.lam, self.n, kind="cubic")
         self._k = interp1d(self.lam, self.k, kind="cubic")
 
     def nk(self, lam_nm):
-        lam = float(np.clip(lam_nm, self.lam[0], self.lam[-1]))
+        # no silent extrapolation (same rule as the refractiveindex.info pages in ptopt/rii.py)
+        lam = float(lam_nm)
+        if lam < self.lam[0] - 1e-6 or lam > self.lam[-1] + 1e-6:
+            raise ValueError(f"[materials] {self.path.name}: {lam:.1f} nm is outside the data range "
+                             f"{self.lam[0]:.1f}-{self.lam[-1]:.1f} nm. Use a refractiveindex.info page "
+                             f"({{\"material\": \"rii:<shelf>/<book>/<page>\"}}) or a new table that covers it.")
         return complex(self._n(lam) + 1j * self._k(lam))
 
 

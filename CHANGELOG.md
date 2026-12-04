@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The pipeline is improve
 says what changed and why, so that results obtained with earlier versions can be traced.
 
 
+## [0.6.1] - 2026-12-04
+
+- **Tabulated materials are no longer extrapolated.** `ptopt/materials.py` clipped the wavelength to the range of a
+  local table (`materials/*.txt`): a design at 532 nm with a table starting at 600 nm silently used n(600 nm).
+  It now raises an error outside the data range, like the refractiveindex.info pages (`rii:`) already did. No
+  existing configuration was affected (all within their tables). Found during the local-AI tests, when an agent
+  had to extend the TiO2 table to 532 nm.
+- `docs/AGENT_LESSONS.md` rule 18: never modify shared data files (`materials/`, `examples/`, existing runs);
+  prefer a refractiveindex.info page or a new table, and check that shared values are unchanged.
+- `docs/AGENT_LESSONS.md` rules 19-20, from the open-design test (quasi-BIC in TiO2 at 532 nm): check the physics
+  of a proposal before writing it (no diffraction in the substrate, in-plane C2 breaking for a quasi-BIC, parametric
+  scan before freeform for narrow resonances), and cite only sections and files that exist.
+- `docs/LOCAL_AI.md`: result of the open-design test with DeepSeek-V4-Flash (good protocol, wrong physics) and
+  updated GPU cost (the server bills for every hour it is up, also while the human reviews).
+
 ## [0.6.0] - 2026-12-03
 
 Tested with open-weight models as the agent (Qwen3.5-9B, Qwen3.5-27B, DeepSeek-V4-Flash on CINECA Leonardo). Their
