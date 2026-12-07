@@ -185,11 +185,41 @@ def main():
                 for kk in keys[:-1]:
                     d = d.setdefault(kk, {})
                 d[keys[-1]] = val
-        strip = lambda c: {k: v for k, v in c.items() if k not in ("name", "description")}
+        def init_key(v):
+            # the starting design by content, not by path: a copy of the same supercell under another run name
+            # (e.g. a rebuilt, pixel-identical rho_supercell.npy) is the same start
+            if not isinstance(v, str):
+                return v
+            rel = v[len("runs/"):] if v.startswith("runs/") else v
+            for f in (ROOT / v, ROOT / "runs" / rel, EXAMPLES / rel):
+                if f.is_file():
+                    import hashlib
+                    return "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest()
+            return v
+
+        def optimizer_defaults():
+            # run_topopt.py saves the optimizer settings merged with its DEFAULT_OPT: compare on the same basis
+            import ast
+            m = re.search(r"DEFAULT_OPT\s*=\s*(dict\(.*?\))\s*\n", (ROOT / "run_topopt.py").read_text(), flags=re.S)
+            if not m:
+                return {}
+            call = ast.parse(m.group(1), mode="eval").body
+            return {kw.arg: ast.literal_eval(kw.value) for kw in call.keywords}
+
+        opt_defaults = optimizer_defaults()
+
+        def strip(c):
+            c = {k: v for k, v in c.items() if k not in ("name", "description")}
+            c["optimizer"] = {**opt_defaults, **c.get("optimizer", {})}
+            if "init_from" in c:
+                c["init_from"] = init_key(c["init_from"])
+            return c
+
         for rc in list((ROOT / "runs").glob("*/config.json")) + list(EXAMPLES.glob("*/config.json")):
             try:
                 if strip(json.loads(rc.read_text())) == strip(cfg):
-                    die(f"this optimization is identical to {rc.parent.name} (config.json): that run already exists. "
+                    die(f"this optimization is identical to {rc.parent.name} (config.json; same settings and the same "
+                        "starting design, compared by content): that run already exists. "
                         "Change a setting, or ask the user whether a repeat is really wanted.")
             except ValueError:
                 pass

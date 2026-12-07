@@ -233,6 +233,20 @@ The agent writes one-line requests into `queue/` (`submit`, `array`, `meep` or `
 
 The watcher only executes those sub-commands (plus the read-only `doctor`), rejects shell metacharacters and requests that cannot work (a `submit` without a JSON config, a missing list; reason in `queue/failed/`), and writes the log folder of each finished request into `queue/done/<name>.req.state`. Credentials never pass through the agent: login and 2FA stay with the user (`SSH_LOGIN_CMD`).
 
+### Using the pipeline from the Claude app
+
+Claude Code reads `CLAUDE.md` at the start of every session. A Claude project with this folder connected does
+not: there the agent opens AGENTS.md only when a request points to it, and a conversation that starts with a
+greeting skips the session journal. Paste these lines into the **project instructions** (not into the project
+files):
+
+```
+Before your first reply in every conversation, even if the message is only a greeting:
+1. Read AGENTS.md and docs/AGENT_LESSONS.md in the metasurface-agent-pipeline folder.
+2. Run `python3 tools/journal.py list` in that folder and tell me which sessions exist and their status.
+Then follow AGENTS.md for the rest of the conversation, including the session journal (AGENTS.md §6).
+```
+
 ### Storage on HPC systems
 
 On a cluster the pipeline keeps only code and configs in HOME:

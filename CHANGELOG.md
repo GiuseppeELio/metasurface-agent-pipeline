@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The pipeline is improve
 says what changed and why, so that results obtained with earlier versions can be traced.
 
 
+## [0.6.2] - 2026-12-07
+
+Fixes found by testing the pipeline with Claude Sonnet 5.5 as the agent.
+
+- **`tools/queue_job.py`: the duplicate check now works.** An optimization identical to an existing run is refused
+  when its settings and its starting design match. The starting design (`--init`) is compared by content, so a
+  rebuilt, pixel-identical supercell under another run name is recognised. The check also merges the optimizer
+  defaults of `run_topopt.py` before comparing: before, a template config never matched a saved `config.json`
+  (which stores the defaults), so duplicates were not caught.
+- **`tools/check_run.py`: robustness at the verification order.** When `robustness_eval.json` (evaluate.py) was
+  computed at another order than the optimization, it is now the source of the worst case, and the
+  `robustness_binary` value of `summary.json` is shown as superseded. Example: `sc8_lut_refine_r1`, worst case
+  within ±10 nm 75.7 % (+5 nm) at order 56×8 against 77.9 % at the optimization order 32×5.
+- `examples/README.md`: worst case of `sc12_lut_refine_r1` within ±10 nm is 0.829 (at −5 nm); 0.848 was the −10 nm
+  value. Descriptions in `examples/si1550_runs/sc{8,12}_lut_refine_r1/config.json` now name the right supercell
+  (`init_from` was already correct).
+- `hpc/storage.sh layout`: a `runs`/`logs` link whose WORK folder was deleted is now repaired (the folder is
+  recreated) instead of being reported as ok. Before, seeding and every job failed with "No such file" after
+  such a cleanup.
+- **Session start in the Claude app.** `CLAUDE.md` now tells the agent directly to read AGENTS.md and
+  `docs/AGENT_LESSONS.md` and to list the session journal before its first reply, instead of only pointing to
+  AGENTS.md. The README (Agent mode) gives the lines to paste into the instructions of a Claude project, where
+  `CLAUDE.md` is not loaded automatically: in the model comparison, a Claude project without them never used the
+  journal and could not resume a session.
+- `docs/LOCAL_AI.md`: correction. The L4 note said that DeepSeek-V4-Flash cited a non-existent section; the section
+  it cited (AGENTS.md §4.A2, narrow-band and quasi-BIC targets) exists. The physics errors stand. Rule 20 of
+  `docs/AGENT_LESSONS.md` stays as a general rule (a section that does not exist was cited in a later test).
+
 ## [0.6.1] - 2026-12-04
 
 - **Tabulated materials are no longer extrapolated.** `ptopt/materials.py` clipped the wavelength to the range of a

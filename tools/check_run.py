@@ -173,8 +173,22 @@ class Run:
             ev = {shift_nm(k): v.get("fom") for k, v in self.rob_eval["shifts"].items()}
             self.out(f"  robustness_eval.json (evaluate.py, order {self.rob_eval.get('order')}): "
                      + ", ".join(f"{s:+g} nm {x:.4f}" for s, x in sorted(ev.items())))
+            opt_order = (self.cfg or {}).get("order")
             if not table:
                 table, src = ev, "robustness_eval.json"
+            elif not per_pol and opt_order and self.rob_eval.get("order") and \
+                    list(self.rob_eval["order"]) != list(opt_order):
+                # robustness_binary is computed at the optimization order; evaluate.py at the verification order,
+                # which is the better estimate when the two disagree
+                tol0, _ = self.tolerance()
+                old_in = {s_: x for s_, x in table.items() if abs(s_) <= tol0 + 1e-9}
+                if old_in:
+                    w0 = min(old_in, key=old_in.get)
+                    self.out(f"  summary.json robustness_binary (optimization order {opt_order}): worst within "
+                             f"±{tol0:g} nm {pct(old_in[w0])} at {w0:+g} nm, superseded by the verification order below")
+                table = ev
+                src = (f"robustness_eval.json (verification order {self.rob_eval.get('order')}, "
+                       f"preferred over robustness_binary at the optimization order {opt_order})")
         if not table:
             self.out(f"  {NA}: no robustness data. The worst case is unknown: this design cannot be ranked first;"
                      " evaluate it first (list line: evaluate.py <run name>).")

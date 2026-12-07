@@ -1,6 +1,6 @@
 {
   "name": "sc8_lut_refine",
-  "description": "Global robust topology refinement of the 8-atom library supercell (warm start from runs/sc8_h800_best/rho_supercell.npy): maximize +1 T order, unpolarized, Si h=800 on SiO2, 1550 nm",
+  "description": "Global robust topology refinement of the 8-atom library supercell (warm start from runs/sc8_lut/rho_supercell.npy): maximize +1 T order, unpolarized, Si h=800 on SiO2, 1550 nm",
   "precision": "complex64",
   "wavelengths_nm": [
     1550.0

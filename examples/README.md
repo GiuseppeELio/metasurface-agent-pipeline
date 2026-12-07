@@ -15,7 +15,7 @@ pipeline: optimized binary designs with their full reports. Use them in three wa
 | `atom*_h800_p<phase>_<shape>` | The 24 meta-atoms of the library (h = 800 nm, square cell P = 700 nm, d4 symmetry, phase steps of 15°). Each is the best of the disk, clover and cross starts for its phase. |
 | `lut_h800.json` | The library: one atom per phase, selected by the worst case within ±10 nm (`select_atoms.py`). |
 | `sc8_lut`, `sc12_lut`, `sc24_lut` | Supercells assembled from the library: deflection at 16.1°, 10.6° and 5.3°, verified by full-supercell RCWA. |
-| `sc8_lut_refine_r1`, `sc12_lut_refine_r1` | Global robust refinements. For `sc12`: nominal 0.889 vs 0.903 for the library supercell, worst case within ±10 nm 0.848 vs 0.749. |
+| `sc8_lut_refine_r1`, `sc12_lut_refine_r1` | Global robust refinements. For `sc12`: nominal 0.889 vs 0.903 for the library supercell, worst case within ±10 nm 0.829 (at −5 nm) vs 0.749. |
 | `lens_na050`, `lens_na025` | Metalenses (D = 20.3 µm, NA 0.5 and 0.25) built from the library by `metalens.py`. Each holds the angular-spectrum model (propagation sections, DOF, FWHM), the 3-D Meep results at 20/25/30 px/µm (`meep_lens_res*.json`) and the Meep field propagated with the same code (`lens_post_res30.*`). |
 
 `sc12_lut` also carries Meep results at 40 and 50 px/µm and its RCWA reference (`rcwa_ref.json`).

@@ -128,6 +128,10 @@ ms_item() {
   if [ -L "$src" ]; then
     t=$(ms_realpath "$src")
     if ms_in_scratch "$t"; then echo "ERROR  $item -> $t is in scratch (purged): persistent data must be in WORK"; return 2; fi
+    if [ ! -e "$src" ]; then   # dangling link: its WORK folder was deleted
+      case "$mode" in plan|check) echo "MISSING $item -> $t (target folder does not exist)"; return 1 ;; esac
+      mkdir -p "$t" && echo "created $t (target of $item was missing)" || { echo "FAIL   cannot create $t"; return 1; }
+    fi
     if [ "$t" = "$(ms_realpath "$dst")" ]; then echo "ok     $item -> $dst"
     else echo "note   $item -> $t (not the default $dst; left as is)"; fi
     return 0

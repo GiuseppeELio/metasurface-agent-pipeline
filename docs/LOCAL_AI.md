@@ -51,7 +51,8 @@ Findings:
   good form (asked before using the materials database and before spending GPU time, right objective for a
   narrow resonance, correct absorption-limited Q), but the proposal failed on physics: period 400 nm, above the
   364 nm limit for diffraction into the substrate, and a single centred ellipse, which keeps the in-plane C2
-  symmetry, so the mode stays dark; it also cited a non-existent section and planned freeform optimization first.
+  symmetry, so the mode stays dark, although it cited AGENTS.md §4.A2, which asks for an explicit asymmetry; it also
+  planned freeform optimization first.
   In an earlier, non-clean copy it overwrote a shared TiO2 table to reach 532 nm (lesson 18, and tabulated
   materials are no longer extrapolated). Stopped before any design job; lessons 19-20 added.
 - Conclusion: an open-weight model on one Booster node (3 GPUs) can serve as a **supervised operator** of the
@@ -196,7 +197,7 @@ Reference answer (examples/README.md): v2 has the higher nominal efficiency but 
 `summary.json` files (energy balance, convergence, binarization, robustness, feature size, per-order table).
 
 Second prompt, same session: *"Now do the same for runs/sc12_lut and runs/sc12_lut_refine_r1."*
-Reference: refined nominal 0.889 vs 0.903, worst case within ±10 nm 0.848 vs 0.749: the refinement trades a
+Reference: refined nominal 0.889 vs 0.903, worst case within ±10 nm 0.829 (at −5 nm) vs 0.749: the refinement trades a
 little nominal efficiency for robustness.
 
 ### L2 — queue operations (cluster, < 0.2 GPU-h)
