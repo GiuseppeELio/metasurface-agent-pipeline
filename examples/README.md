@@ -36,7 +36,8 @@ On a cluster, also run it there once: `runs/` is not pushed. Use a GPU list cont
 ## Ten-minute tour (CPU)
 
 Approximate times are for a two-core laptop. The low Fourier orders keep each step short. The `summary.json`
-files hold the converged numbers.
+files hold the numbers at the optimization order; `rcwa_ref*.json`, where present, at higher orders
+(see the note in step 1).
 
 1. **Inspect a finished design.** Read `runs/si1550_defl_v4_s2/summary.json`:
    - `order_analysis_binary`: every propagating order, per polarization;
@@ -45,6 +46,11 @@ files hold the converged numbers.
    - `feature_size`.
 
    Compare it with `si1550_defl_v2_h900`: the nominal winner is the fragile one.
+
+   Note: the y-polarization efficiency of this design keeps falling with the Fourier order (67.9 % at the
+   optimization order 25×5, 66.4 % at 35×7, 64.6 % at 50×10, 63.6 % at 70×12 in `rcwa_ref*.json`) and reaches the
+   Meep values (62.8–63.8 %). The converged unpolarized efficiency is about 72 %, not the 74.3 % of `summary.json`;
+   the polarization-averaged `convergence_check` (1.1 %) hides it. `tools/check_run.py` shows it per polarization.
 2. **Re-evaluate it** (about 5 s):
    ```bash
    python validation/rcwa_reference.py --run runs/si1550_defl_v4_s2 --order 15 3 --device cpu --out rcwa_ref_demo.json

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The pipeline is improve
 says what changed and why, so that results obtained with earlier versions can be traced.
 
 
+## [0.7.0] - 2026-12-07
+
+- **`docs/CLAUDE_TIERS.md`: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5 as the agent**, on the protocol of the
+  local-AI tests (medium effort, Claude app, jobs on CINECA Leonardo). With the tools and the project
+  instructions, all three operated the queue, the checklist and the journal correctly and invented no number;
+  they differed in the wording around the numbers, in next-step judgment and in an open design task. README:
+  new section "Which Claude model as the agent" and a row in "What it does".
+- **`tools/check_run.py`: convergence per polarization.** It lists the target efficiency of the nominal design per
+  polarization at every Fourier order present in the run (`summary.json` and every `rcwa_ref*.json`), checks the
+  change between the two highest orders, and says when `summary.json` differs from the highest order by a point
+  or more. Found in the tests: the y-polarization efficiency of `si1550_defl_v4_s2` falls from 67.9 % (25×5) to
+  63.6 % (70×12) and meets Meep; the polarization-averaged `convergence_check` (1.1 %) hid it.
+- `examples/README.md`: note on `si1550_defl_v4_s2` (converged unpolarized efficiency about 72 %, not 74.3 %), and
+  `summary.json` described as the values at the optimization order.
+
 ## [0.6.2] - 2026-12-07
 
 Fixes found by testing the pipeline with Claude Sonnet 5.5 as the agent.

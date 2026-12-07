@@ -139,6 +139,55 @@ class Run:
         for f in refs:
             d = load(f) or {}
             self.out(f"  {f.name}: RCWA reference at order {d.get('order', NA)}")
+        self.convergence_per_pol(refs)
+
+    def convergence_per_pol(self, refs):
+        """Target efficiency of the nominal design per polarization at every Fourier order available in the run
+        (summary.json and every rcwa_ref*.json). A polarization-averaged rel_diff can hide one polarization that
+        is still moving with the order."""
+        port, tgt = self.targets()
+        table = {}   # (M, N) -> {pol: eff}
+
+        def add(order, pols):
+            if not order or not pols:
+                return
+            key = tuple(int(x) for x in order)
+            vals = {}
+            for p, d in pols.items():
+                side = (d or {}).get(port) or {}
+                v = [eff(side.get(o)) for o in tgt]
+                if v and all(isinstance(x, (int, float)) for x in v):
+                    vals[p] = sum(v)
+            if vals:
+                table.setdefault(key, {}).update(vals)
+
+        oa = (self.summ or {}).get("order_analysis_binary")
+        if oa:
+            add(oa[0].get("fourier_order"), oa[0].get("pols"))
+        for f in refs:
+            d = load(f) or {}
+            nom = (d.get("shifts") or {}).get("+0")
+            add(d.get("order"), nom)
+        if len(table) < 2:
+            return
+        orders = sorted(table, key=lambda k: (k[0] * k[1], k))
+        self.out("  target efficiency per polarization vs order (nominal design):")
+        for p in sorted({q for v in table.values() for q in v}):
+            row = [(o, table[o][p]) for o in orders if p in table[o]]
+            if len(row) < 2:
+                continue
+            self.out(f"    pol {p}: " + ", ".join(f"{o[0]}x{o[1]} {pct(v)}" for o, v in row))
+            (o1, v1), (o2, v2) = row[-2], row[-1]
+            rd = abs(v2 - v1) / max(abs(v2), 1e-12)
+            st = "OK" if rd <= 0.02 else "CHECK: still changing between the two highest orders -> raise the order"
+            self.out(f"    pol {p}: {o1[0]}x{o1[1]} -> {o2[0]}x{o2[1]} rel_diff {pct(rd, 2)}  {st}")
+            if oa:
+                so = tuple(int(x) for x in oa[0].get("fourier_order", ()))
+                if so in table and p in table[so] and so != o2:
+                    d_pts = 100 * (table[so][p] - v2)
+                    if abs(d_pts) >= 1.0:
+                        self.out(f"    pol {p}: summary.json ({so[0]}x{so[1]}) differs from the highest order by "
+                                 f"{d_pts:+.1f} points: quote the higher-order value")
 
     def binarization(self):
         self.out("\n3. Binarization:")

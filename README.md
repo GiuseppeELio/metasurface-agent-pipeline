@@ -72,6 +72,7 @@ licence, see [`validation/comsol/`](validation/comsol/README.md)).
 | Queue requests that are valid by construction (script, options, runs available on the target, no duplicates) | `tools/queue_job.py` | `sweeps/<name>.txt`, `queue/<name>.req` |
 | Session journal to resume work across agent sessions | `tools/journal.py` | `journal/<session>.md`, `journal/INDEX.md` |
 | Optional open-weight model as the agent, served by llama.cpp on the cluster | [`docs/LOCAL_AI.md`](docs/LOCAL_AI.md) | test protocol and results |
+| Comparison of Claude models of different tiers (Opus, Sonnet, Haiku) as the agent | [`docs/CLAUDE_TIERS.md`](docs/CLAUDE_TIERS.md) | test conditions and results |
 
 Every run reports:
 
@@ -196,6 +197,15 @@ Mac mini with 16 GB: 2.4 M DOF, under 2 minutes per polarization. Efficiency of 
 
 In y, COMSOL is converged with the mesh while RCWA still decreases with the truncation (0.664 → 0.646 → 0.636).
 Details, commands and the variables to read in the GUI: [`validation/comsol/README.md`](validation/comsol/README.md).
+
+## Which Claude model as the agent
+
+The same protocol was run with Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5 (medium effort, Claude app, jobs on the
+cluster). With the tools and the project instructions above, all three handled the queue, the analysis checklist
+and the session journal correctly, and no number was invented. The models differed in the wording around the
+numbers, in judgment on the next step (a refinement identical to an existing run was proposed, with a request for
+approval) and above all in an open design task, where only Opus reached the reference result. Details:
+[`docs/CLAUDE_TIERS.md`](docs/CLAUDE_TIERS.md).
 
 ## Local AI: open-weight models as the agent (optional, experimental)
 
