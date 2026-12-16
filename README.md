@@ -315,7 +315,7 @@ If you use optical constants from the refractiveindex.info database, cite it as 
 
 We acknowledge the CINECA award under the ISCRA initiative, for the availability of high-performance computing
 resources and support (project DENZMODE). The cluster results in this repository, including the benchmark reference
-runs, were obtained on CINECA systems.
+runs, were obtained on CINECA systems. Financial support from the "Dipartimento di Eccellenza" program (2023-2027), Department of Physics, University of Pisa.
 
 ## License
 
