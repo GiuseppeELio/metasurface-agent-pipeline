@@ -114,8 +114,9 @@ Measured with v0.3.0 (development snapshots) on 5–6 November 2026; Leonardo wi
 - **Mac mini M4.**ᵇ The Apple GPU is not used: TORCWA needs a complex double-precision eigensolver, which the
   PyTorch MPS backend does not provide. PyTorch uses the 4 performance cores. Meep is fastest with 1–2 processes and
   slows down beyond the performance cores (4 processes: 4.2 min; 8 processes: 14.9 min).
-- **Leonardo.**ᶜ Tiers 0–3 on a Booster node with `METASURF_EIG_DEVICE=cpu` (see below; the values with PyTorch's
-  default, eig on the GPU, are in parentheses). Tier 4 on a DCGP CPU node (Xeon Platinum 8480+, 112 cores).
+- **Leonardo.**ᶜ Tiers 0–3 on a Booster node, PyTorch 2.14.1+cu126, with `METASURF_EIG_DEVICE=cpu` (see below; the
+  values with PyTorch's default, eig on the GPU, are in parentheses). Tier 4 on a DCGP CPU node (Xeon Platinum
+  8480+, 112 cores).
 - **Workstation B, tier 4.**ᵃ Measured before the benchmark set `OMP_NUM_THREADS=1`.
 - **Meep scaling.** The tier-4 problem is small (2.0 M voxels, one cell thick in y), so beyond a few MPI processes
   communication dominates. The Mac shows the same flat or worsening curve with one OpenMP thread per process. For
@@ -142,10 +143,28 @@ results are identical. On Leonardo it gave:
 - a TORCWA forward + backward 1.4 times faster (847 ms against 1188 ms at [15,8]);
 - an A100 1.36–1.47 times faster than the V100S in tiers 1–3.
 
+### It depends on the PyTorch version
+
+The same Leonardo node type, CUDA 12.6 wheels, 8 cores and 8 threads per job, measured again on 14 December 2026 with
+PyTorch 2.7.1 (the default CUDA 13.2 wheels need a newer driver than the node's 535.274, so an agent installed 2.7.1
+from the CUDA 12.6 index):
+
+| Leonardo A100, tiers 1–3 (GPU) | PyTorch 2.14.1, eig on CPU | PyTorch 2.14.1, eig on GPU | PyTorch 2.7.1, eig on GPU | PyTorch 2.7.1, eig on CPU |
+|---|---|---|---|---|
+| T1 RCWA, s/simulation, order 9 / 11 | **0.49 / 1.00** | 1.19 / 2.25 | **0.49 / 1.02** | 0.57 / 1.06 |
+| T2 topology optimization, s/iteration | **0.24** | 0.45 | 0.28 | 0.73 |
+| T3 mini achromatic lens | **4.5 min** | 8.9 min (CPU) | 4.6 min | 4.9 min |
+
+With PyTorch 2.7.1 the default CUDA eigensolver is as fast as the hybrid placement was with 2.14.1, and moving the
+eigensolver to the CPU makes the optimization slower. The node did not change: the PyTorch build did. Results agree
+in all four columns (self-test 3/3, same tier-1 coefficients and lens efficiencies). Files:
+`docs/benchmark/LRD_a100_torch271_eiggpu_gpu.json`, `LRD_a100_torch271_eigcpu_gpu.json`.
+
 Rules:
 
 - Run the benchmark on a new GPU machine twice, with `--eig-device gpu` and `--eig-device cpu`, and keep the faster
-  setting. On a cluster put it in `GPU_SBATCH`: `--export=ALL,METASURF_EIG_DEVICE=cpu`.
+  setting. On a cluster put it in `GPU_SBATCH`: `--export=ALL,METASURF_EIG_DEVICE=cpu`. Repeat both runs whenever
+  PyTorch changes (a new `setup`, or a different `TORCH_SPEC`), and record the version with the choice.
 - Give each GPU job about 8 cores and never more OpenMP threads than cores.
 - Scale out with independent jobs (SLURM arrays), not with one run over several GPUs. On Leonardo, 12 robust
   metagrating optimizations at [25,5] ran as 4 parallel jobs in 58 min (2.7–3.7 s per iteration, against 3.75 s on

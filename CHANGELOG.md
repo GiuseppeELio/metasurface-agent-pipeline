@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The pipeline is improve
 says what changed and why, so that results obtained with earlier versions can be traced.
 
 
+## [0.7.1] - 2026-12-16
+
+- **Eigensolver placement depends on the PyTorch version.** On the same Leonardo A100 node (CUDA 12.6, 8 cores),
+  `METASURF_EIG_DEVICE=cpu` was 1.4–2.3 times faster with PyTorch 2.14.1, while with PyTorch 2.7.1 the default
+  CUDA eigensolver was as fast and the CPU placement slowed the optimization (0.28 against 0.73 s/iteration).
+  `docs/BENCHMARK.md` (new table and rule: benchmark both placements again after every PyTorch change),
+  AGENTS.md step 6c, `hpc/site.env.example`, README footnote and `ptopt/device.py` updated; the 2.7.1 benchmark
+  files are in `docs/benchmark/`. Found by an agent (Claude Haiku 5.5) during a setup test: the default CUDA 13.2
+  wheels did not run on the node's driver (535.274), and it installed 2.7.1 from the CUDA 12.6 index.
+- README: Acknowledgements section (Dipartimento di Eccellenza, Department of Physics, University of Pisa).
+
 ## [0.7.0] - 2026-12-07
 
 - **`docs/CLAUDE_TIERS.md`: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5 as the agent**, on the protocol of the

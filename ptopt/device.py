@@ -5,9 +5,11 @@ implement complex general eigendecomposition, so on macOS the only working backe
 On NVIDIA GPUs (local or HPC) CUDA is used.
 
 Optional: METASURF_EIG_DEVICE=cpu computes torch.linalg.eig on the CPU (LAPACK/MKL) while everything else stays
-on the GPU. The CUDA eig of a general complex matrix is a hybrid CPU/GPU routine; on nodes where the CPU part is
-slow (e.g. CINECA Leonardo, A100 + Xeon 8358, 8 cores per GPU) MKL alone is faster: a TORCWA forward+backward ran
-1.4x faster. Off by default; see docs/BENCHMARK.md. It is applied when ptopt is imported (ptopt/__init__.py) and
+on the GPU. The CUDA eig of a general complex matrix is a hybrid CPU/GPU routine; where its CPU part is slow MKL
+alone is faster: on CINECA Leonardo (A100 + Xeon 8358, 8 cores per GPU) with PyTorch 2.14.1 a TORCWA
+forward+backward ran 1.4x faster, while with PyTorch 2.7.1 the default CUDA eig was as fast or faster. The choice
+depends on the PyTorch version: benchmark both (tools/benchmark.py --eig-device). Off by default; see
+docs/BENCHMARK.md. It is applied when ptopt is imported (ptopt/__init__.py) and
 again by pick_device(), so every tool that uses ptopt follows it.
 """
 import os

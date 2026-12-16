@@ -168,9 +168,10 @@ All machines give the same physical results:
 On consumer GPUs and on the L4, double-precision RCWA runs about as fast as, or slower than, a recent desktop CPU.
 Apple-silicon GPUs are not used, because the solver needs complex double precision.
 
-ᵃ With the eigenvalue problem on the CPU (`METASURF_EIG_DEVICE=cpu`), everything else on the GPU. With PyTorch's
-default the A100 was slower than the V100S (2.25 s at order 11). Mixing CPU and GPU in this way can pay off on any
-GPU node: see "Hybrid CPU/GPU placement" in `docs/BENCHMARK.md`.
+ᵃ PyTorch 2.14.1, with the eigenvalue problem on the CPU (`METASURF_EIG_DEVICE=cpu`), everything else on the GPU.
+With PyTorch's default the A100 was slower than the V100S (2.25 s at order 11). With PyTorch 2.7.1 the default was
+as fast (1.02 s) and the CPU eigensolver did not help: the best placement depends on the PyTorch version. See
+"Hybrid CPU/GPU placement" in `docs/BENCHMARK.md`.
 
 ![Benchmark: time per tier](docs/benchmark/bench_times.png)
 

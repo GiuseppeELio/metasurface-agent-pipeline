@@ -95,7 +95,9 @@ Check whether `hpc/site.env` exists. If it does not, ask the user, one short blo
    on consumer GPUs (GeForce RTX) RCWA libraries are often faster on the CPU, while topology optimization is faster
    on the GPU. On a GPU node, run the benchmark with `--eig-device gpu` and `--eig-device cpu`: if the eigensolver is
    faster on the CPU, set `METASURF_EIG_DEVICE=cpu` for GPU jobs (in `GPU_SBATCH`, `--export=ALL,METASURF_EIG_DEVICE=cpu`)
-   and keep about 8 cores per GPU job. Quote the estimate to the user when asking for compute.
+   and keep about 8 cores per GPU job. The faster setting depends on the PyTorch version, not only on the machine
+   (`docs/BENCHMARK.md`): repeat both runs after PyTorch changes, and say which version you measured. Quote the
+   estimate to the user when asking for compute.
 7. **Meep (FDTD validation).** Explain this to the user in a few lines, then let them decide:
    - **What it is for.** Meep is an independent FDTD solver. The pipeline uses it to cross-check every design
      reported as final (section 4.C). Optimization does not need it.
